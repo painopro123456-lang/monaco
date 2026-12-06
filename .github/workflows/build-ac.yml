@@ -30,7 +30,7 @@ jobs:
           git -C build/kn5-exporter checkout 0c75b3d12d8bc2257a73a7f13e4bde81a33861b8
           # The upstream CLI imports exporter/ui as top-level packages; adjust
           # package-relative imports so those modules resolve consistently.
-          sed -i 's/from \.\.utils\.constants import/from utils.constants import/g' build/kn5-exporter/exporter/__init__.py build/kn5-exporter/exporter/node_writer.py build/kn5-exporter/ui/nodes_ui.py
+          sed -i 's/from \.\.utils\.constants import/from utils.constants import/g' build/kn5-exporter/exporter/__init__.py build/kn5-exporter/exporter/node_writer.py build/kn5-exporter/ui/nodes_ui.py build/kn5-exporter/ui/car_parts_ui.py
           sed -i 's/from \.\.exporter import/from exporter import/g' build/kn5-exporter/ui/materials_ui.py
       - name: Generate road, kerbs, AC helpers and Blender scene
         run: |
