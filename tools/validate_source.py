@@ -88,6 +88,8 @@ def validate_scenery(path):
             rings = geometry.get("coordinates") or []
             if not rings:
                 raise ValueError(f"scenery feature {index}: empty polygon")
+            if len(rings) != 1:
+                raise ValueError(f"scenery feature {index}: polygon holes are not supported")
             ring = coords_ok(rings[0], f"scenery feature {index} exterior", 4)
             if distance_m(ring[0], ring[-1]) > 0.5:
                 raise ValueError(f"scenery feature {index}: polygon exterior ring is not closed")
