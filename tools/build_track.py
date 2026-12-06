@@ -24,9 +24,76 @@ def read_features(path):
     raise ValueError(path+" must be GeoJSON Feature or FeatureCollection")
 
 def project(coords):
-    lon0=sum(c[0] for c in coords)/len(coords); lat0=sum(c[1] for c in coords)/len(coords)
+    lon0=sum(float(c[0]) for c in coords)/len(coords)
+    lat0=sum(float(c[1]) for c in coords)/len(coords)
     latr=math.radians(lat0)
-    return lambda c: ((c[0]-lon0)*111320*math.cos(latr),(c[1]-lat0)*110540,c[2] if len(c)>2 else 0.0)
+    def convert(c):
+        z=float(c[2]) if len(c)>2 else 0.0
+        if not all(math.isfinite(v) for v in (float(c[0]),float(c[1]),z)):
+            raise ValueError("Coordinates and elevations must be finite numbers")
+        return ((float(c[0])-lon0)*111320*math.cos(latr),
+                (float(c[1])-lat0)*110540,z)
+    return convert
+
+def validate_inputs(track_features, scenery_features):
+    all_xy=[]
+    for i, feature in enumerate(track_features):
+        geom=feature.get("geometry") or {}; props=feature.get("properties") or {}
+        if geom.get("type")!="LineString":
+            raise ValueError(f"Track feature {i} must be a LineString")
+        coords=geom.get("coordinates") or []
+        if len(coords)<3: raise ValueError(f"Track feature {i} needs at least 3 points")
+        kind=props.get("kind","main")
+        if kind not in ("main","pit"): raise ValueError(f"Track feature {i} has invalid kind")
+        width=float(props.get("width_m",12))
+        if not math.isfinite(width) or not 4<=width<=30:
+            raise ValueError(f"Track feature {i} width_m must be 4..30")
+        for j,p in enumerate(coords):
+            if not isinstance(p,(list,tuple)) or len(p)<2:
+                raise ValueError(f"Track feature {i} coordinate {j} is malformed")
+            lon,lat=float(p[0]),float(p[1]); z=float(p[2]) if len(p)>2 else 0.0
+            if not all(map(math.isfinite,(lon,lat,z))) or not -180<=lon<=180 or not -90<=lat<=90:
+                raise ValueError(f"Track feature {i} coordinate {j} is invalid")
+            all_xy.append((lon,lat))
+        if kind=="main":
+            gap=math.hypot((float(coords[0][0])-float(coords[-1][0]))*111320*math.cos(math.radians(float(coords[0][1]))),
+                           (float(coords[0][1])-float(coords[-1][1]))*110540)
+            if gap>5: raise ValueError(f"Main route {i} is open ({gap:.1f} m gap)")
+    for i, feature in enumerate(scenery_features):
+        geom=feature.get("geometry") or {}; props=feature.get("properties") or {}
+        kind=props.get("kind","building")
+        height=float(props.get("height_m",12))
+        if not math.isfinite(height) or not .1<=height<=300:
+            raise ValueError(f"Scenery feature {i} height_m must be 0.1..300")
+        if geom.get("type")=="Polygon":
+            rings=geom.get("coordinates") or []
+            if not rings or len(rings[0])<4 or kind not in ("building","grandstand"):
+                raise ValueError(f"Scenery feature {i} has invalid polygon/kind")
+            for ring in rings:
+                if len(ring)<4: raise ValueError(f"Scenery feature {i} has a short ring")
+                if math.hypot((float(ring[0][0])-float(ring[-1][0]))*111320,
+                              (float(ring[0][1])-float(ring[-1][1]))*110540)>.5:
+                    raise ValueError(f"Scenery feature {i} polygon ring is not closed")
+                for p in ring:
+                    lon,lat=float(p[0]),float(p[1]); z=float(p[2]) if len(p)>2 else 0.0
+                    if not all(map(math.isfinite,(lon,lat,z))) or not -180<=lon<=180 or not -90<=lat<=90:
+                        raise ValueError(f"Scenery feature {i} has invalid coordinates")
+                    all_xy.append((lon,lat))
+        elif geom.get("type")=="LineString" and kind=="barrier":
+            if len(geom.get("coordinates") or [])<2: raise ValueError(f"Barrier {i} needs at least 2 points")
+            for p in geom["coordinates"]:
+                lon,lat=float(p[0]),float(p[1]); z=float(p[2]) if len(p)>2 else 0.0
+                if not all(map(math.isfinite,(lon,lat,z))) or not -180<=lon<=180 or not -90<=lat<=90:
+                    raise ValueError(f"Barrier {i} has invalid coordinates")
+                all_xy.append((lon,lat))
+        else:
+            raise ValueError(f"Scenery feature {i} must be a building/grandstand polygon or barrier line")
+    if not any((f.get("properties") or {}).get("kind","main")=="main" for f in track_features):
+        raise ValueError("No main circuit route found")
+    if not all_xy: raise ValueError("No usable geometry found")
+    lons=[p[0] for p in all_xy]; lats=[p[1] for p in all_xy]
+    if max(lons)-min(lons)>.15 or max(lats)-min(lats)>.15:
+        raise ValueError("Input geometry spans over 15 km; check for mixed coordinate systems or outliers")
 
 def make_mesh(name,verts,faces,col):
     me=bpy.data.meshes.new(name+"_mesh"); me.from_pydata(verts,[],faces); me.update()
@@ -81,6 +148,7 @@ def export_obj(path,objects):
 
 def main():
     a=cli(); tf=read_features(a.track); sf=read_features(a.scenery) if a.scenery else []
+    validate_inputs(tf,sf)
     coords=[]
     for f in tf:
         if f.get("geometry",{}).get("type")=="LineString": coords+=f["geometry"]["coordinates"]
