@@ -75,7 +75,7 @@ def validate_inputs(track_features, scenery_features):
         if kind=="main":
             gap=math.hypot((float(coords[0][0])-float(coords[-1][0]))*111320*math.cos(math.radians(float(coords[0][1]))),
                            (float(coords[0][1])-float(coords[-1][1]))*110540)
-            if gap>5: raise ValueError(f"Main route {i} is open ({gap:.1f} m gap)")
+            if gap>0.5: raise ValueError(f"Main route {i} is open ({gap:.1f} m gap; maximum 0.5 m)")
     for i, feature in enumerate(scenery_features):
         geom=feature.get("geometry") or {}; props=feature.get("properties") or {}
         kind=props.get("kind","building")
@@ -97,7 +97,8 @@ def validate_inputs(track_features, scenery_features):
                 if any(math.hypot((float(b[0])-float(a[0]))*111320*math.cos(math.radians(float(a[1]))),
                                   (float(b[1])-float(a[1]))*110540)<0.05 for a,b in zip(ring,ring[1:])):
                     raise ValueError(f"Scenery feature {i} polygon has duplicate consecutive points")
-                if math.hypot((float(ring[0][0])-float(ring[-1][0]))*111320,
+                mean_lat=math.radians((float(ring[0][1])+float(ring[-1][1]))/2)
+                if math.hypot((float(ring[0][0])-float(ring[-1][0]))*111320*math.cos(mean_lat),
                               (float(ring[0][1])-float(ring[-1][1]))*110540)>.5:
                     raise ValueError(f"Scenery feature {i} polygon ring is not closed")
                 for p in ring:
