@@ -76,8 +76,8 @@ def validate_track(path):
     lengths = []
     for index, route in enumerate(mains):
         gap = distance_m(route[0], route[-1])
-        if gap > 5:
-            raise ValueError(f"main circuit {index} is not closed (gap {gap:.1f} m)")
+        if gap > 0.5:
+            raise ValueError(f"main circuit {index} is not closed (gap {gap:.1f} m; maximum 0.5 m)")
         length = line_length(route)
         if not 3003 <= length <= 3671:
             raise ValueError(f"main circuit {index} length {length:.0f} m is outside 10% of 3337 m reference")
