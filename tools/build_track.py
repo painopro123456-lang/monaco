@@ -86,7 +86,7 @@ def main():
         elif g.get("type")=="LineString": coords+=c
     if len(coords)<4: raise SystemExit("Track input has no usable LineString")
     xy=project(coords)
-    bpy.ops.object.select_all(action="SELECT); bpy.ops.object.delete(use_global=False)
+    bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     root=bpy.context.scene.collection
     track_col=bpy.data.collections.new("MONACO_TRACK"); root.children.link(track_col)
     scenery_col=bpy.data.collections.new("MONACO_SCENERY"); root.children.link(scenery_col)
@@ -97,7 +97,7 @@ def main():
         kind=p.get("kind","main")
         if kind not in ("main","pit"): raise ValueError("Track kind must be main or pit")
         width=float(p.get("width_m",12))
-        roads.append(ribbon("ROAD_"+kind.upper()+"_"+str(i),g["coordinates"],width/2,xy,track_col,0.02))
+        roads.append(ribbon("ROAD_"+kind.upper()+"_"+str(i),g["coordinates"],width,xy,track_col,0.02))
         for side in (-1,1):
             roads.append(ribbon("KERB_"+str(i)+"_"+str(side),g["coordinates"],0.55,xy,track_col,0.035,side*(width/2+0.275)))
     for i,f in enumerate(sf):
