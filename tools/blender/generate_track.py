@@ -1,0 +1,117 @@
+"""
+Generate a simple road + kerb geometry prototype from a GeoJSON LineString.
+Run with Blender 3.6+:
+  blender -b -P tools/blender/generate_track.py -- --input data/monaco_centerline.geojson --output build/monaco_road.obj
+
+Input coordinates are WGS84 [longitude, latitude]. Optional elevation can be supplied as
+properties.elevation_m (one value per coordinate). This is geometry tooling, not an AC KN5 exporter.
+"""
+import argparse
+import json
+import math
+import os
+import sys
+
+try:
+    import bpy
+    from mathutils import Vector
+except ImportError as exc:
+    raise SystemExit("Run this script with Blender's Python (blender -b -P ...).") from exc
+
+def args_after_dashes():
+    argv = sys.argv
+    return argv[argv.index("--") + 1:] if "--" in argv else []
+
+def parse_args():
+    p = argparse.ArgumentParser()
+    p.add_argument("--input", required=True)
+    p.add_argument("--output", required=True)
+    p.add_argument("--road-width", type=float, default=12.0)
+    p.add_argument("--kerb-width", type=float, default=0.65)
+    return p.parse_args(args_after_dashes())
+
+def load_centerline(path):
+    with open(path, "r", encoding="utf-8") as f:
+        doc = json.load(f)
+    geom = doc.get("geometry", doc)
+    if geom.get("type") != "LineString":
+        raise ValueError("GeoJSON geometry must be a LineString.")
+    coords = geom.get("coordinates", [])
+    if len(coords) < 4:
+        raise ValueError("Centerline needs at least four coordinates.")
+    lons = [c[0] for c in coords]
+    lats = [c[1] for c in coords]
+    lon0, lat0 = sum(lons)/len(lons), sum(lats)/len(lats)
+    lat0r = math.radians(lat0)
+    pts = []
+    for i, c in enumerate(coords):
+        x = (c[0] - lon0) * 111320.0 * math.cos(lat0r)
+        y = (c[1] - lat0) * 110540.0
+        z = c[2] if len(c) > 2 else 0.0
+        pts.append(Vector((x, y, z)))
+    props = doc.get("properties", {})
+    elev = props.get("elevation_m")
+    if elev:
+        if len(elev) != len(pts):
+            raise ValueError("properties.elevation_m must match coordinate count.")
+        for i, z in enumerate(elev):
+            pts[i].z = float(z)
+    return pts
+
+def make_ribbon(name, points, width, z_offset=0.0):
+    verts, faces = [], []
+    n = len(points)
+    for i, p in enumerate(points):
+        prev = points[max(0, i-1)]
+        nxt = points[min(n-1, i+1)]
+        tangent = Vector((nxt.x-prev.x, nxt.y-prev.y, 0.0))
+        if tangent.length < 1e-6:
+            raise ValueError("Duplicate consecutive centerline points.")
+        tangent.normalize()
+        side = Vector((-tangent.y, tangent.x, 0.0))
+        left = p + side * (width/2)
+        right = p - side * (width/2)
+        left.z += z_offset
+        right.z += z_offset
+        verts.extend([left, right])
+    for i in range(n-1):
+        a = i*2
+        faces.append((a, a+1, a+3, a+2))
+    mesh = bpy.data.meshes.new(name + "Mesh")
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+def export_obj(path):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    # Blender 4.x
+    if hasattr(bpy.ops.wm, "obj_export"):
+        bpy.ops.wm.obj_export(filepath=os.path.abspath(path), export_selected_objects=True)
+    else:
+        bpy.ops.export_scene.obj(filepath=os.path.abspath(path), use_selection=True)
+
+def main():
+    a = parse_args()
+    points = load_centerline(a.input)
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    road = make_ribbon("ROAD_RENDER", points, a.road_width, 0.0)
+    left_kerb = make_ribbon("KERB_LEFT", points, a.kerb_width, 0.015)
+    right_kerb = make_ribbon("KERB_RIGHT", points, a.kerb_width, 0.015)
+    # Shift kerbs to the road edges after creating the ribbons.
+    for obj, sign in ((left_kerb, 1), (right_kerb, -1)):
+        for v in obj.data.vertices:
+            v.co.x += 0.0
+        obj.location.x += sign * (a.road_width/2 + a.kerb_width/2)
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in (road, left_kerb, right_kerb):
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = road
+    export_obj(a.output)
+    print("Exported road/kerb prototype:", a.output)
+    print("NOTE: verify kerb placement and elevation in Blender before using this mesh.")
+
+if __name__ == "__main__":
+    main()
