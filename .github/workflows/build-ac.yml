@@ -22,7 +22,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Blender and map image dependency
         run: |
-          sudo apt-get update
           sudo apt-get install -y blender python3-pil
       - name: Fetch pinned KN5 exporter
         run: |
