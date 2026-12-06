@@ -33,7 +33,19 @@ def parse_args():
 def load_centerline(path):
     with open(path, "r", encoding="utf-8") as f:
         doc = json.load(f)
-    geom = doc.get("geometry", doc)
+    if doc.get("type") == "FeatureCollection":
+        features = doc.get("features", [])
+        feature = next((item for item in features if item.get("geometry", {}).get("type") == "LineString"), None)
+        if feature is None:
+            raise ValueError("FeatureCollection has no LineString feature.")
+        geom = feature["geometry"]
+        props = feature.get("properties", {})
+    elif doc.get("type") == "Feature":
+        geom = doc.get("geometry", {})
+        props = doc.get("properties", {})
+    else:
+        geom = doc
+        props = {}
     if geom.get("type") != "LineString":
         raise ValueError("GeoJSON geometry must be a LineString.")
     coords = geom.get("coordinates", [])
@@ -49,7 +61,6 @@ def load_centerline(path):
         y = (c[1] - lat0) * 110540.0
         z = c[2] if len(c) > 2 else 0.0
         pts.append(Vector((x, y, z)))
-    props = doc.get("properties", {})
     elev = props.get("elevation_m")
     if elev:
         if len(elev) != len(pts):
