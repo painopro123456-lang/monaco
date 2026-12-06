@@ -19,7 +19,9 @@ jobs:
         run: python -m compileall -q tools tests
       - name: Run regression tests
         run: python -m unittest discover -s tests -v
-      - name: Validate checked-in Monaco reference
+      - name: Validate provisional Monaco 2025 track source
+        run: python tools/validate_source.py --track data/track.geojson
+      - name: Validate original centerline reference
         run: python tools/validate_source.py --track data/monaco_centerline.geojson
       - name: Validate legacy centerline interface
         run: python tools/validate_centerline.py data/monaco_centerline.geojson
