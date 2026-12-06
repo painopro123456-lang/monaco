@@ -46,6 +46,14 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not closed"):
             validate_track(path)
 
+    def test_rejects_route_with_small_but_visible_closure_gap(self):
+        # A sub-5 m gap used to pass validation but leave a visible road seam.
+        coords = [[7.0, 43.0], [7.0103, 43.0], [7.0103, 43.00755],
+                  [7.0, 43.00755], [7.00001, 43.0]]
+        path = self.write_geojson(self.route_feature(coords))
+        with self.assertRaisesRegex(ValueError, "maximum 0.5 m"):
+            validate_track(path)
+
     def test_rejects_duplicate_consecutive_points(self):
         coords = [[7.0, 43.0], [7.005, 43.0], [7.005, 43.0],
                   [7.01, 43.01], [7.0, 43.0]]
