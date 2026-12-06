@@ -8,6 +8,7 @@ import argparse, json, math, os, sys
 try:
     import bpy
     from mathutils import Vector
+    from mathutils.geometry import tessellate_polygon
 except ImportError as exc:
     raise SystemExit("Run this with Blender 3.6+: blender -b -P tools/build_track.py -- ...") from exc
 
@@ -138,6 +139,10 @@ def ribbon(name,coords,width,xy,col,zoff=0.0,offset=0.0):
     if len(pts)<2: raise ValueError(name+" needs two points")
     closed=(pts[-1]-pts[0]).length<=5.0
     unique_n=len(pts)-1 if closed else len(pts)
+    # The source route may close within the 0.5 m validation tolerance.
+    # Snap the mesh endpoint to the first point so the exported road has no seam.
+    if closed:
+        pts[-1]=pts[0].copy()
     for i,p in enumerate(pts):
         if closed:
             k=0 if i==len(pts)-1 else i
@@ -172,10 +177,30 @@ def building(name,rings,height,xy,col):
     ring=rings[0]
     if len(ring)<4: return None
     base=[xy(c) for c in ring[:-1]]; n=len(base)
+    if n<3: return None
+
+    # Triangulate the footprint instead of making one ngon roof. Monaco
+    # building footprints are often concave; a single ngon can fill the
+    # concavity incorrectly or produce broken roof geometry.
+    polygon=[Vector((x,y)) for x,y,_ in base]
+    triangles=tessellate_polygon([polygon])
+    index_by_xy={(round(x,6),round(y,6)):i for i,(x,y,_) in enumerate(base)}
+    roof=[]
+    for tri in triangles:
+        try:
+            face=tuple(index_by_xy[(round(v.x,6),round(v.y,6))]+n for v in tri)
+        except KeyError as exc:
+            raise ValueError(name+" footprint triangulation returned an unknown vertex") from exc
+        if len(set(face))==3:
+            roof.append(face)
+    if not roof:
+        raise ValueError(name+" footprint could not be triangulated")
+
     verts=[(x,y,z) for x,y,z in base]+[(x,y,z+height) for x,y,z in base]
-    faces=[tuple(range(n-1,-1,-1)),tuple(range(n,2*n))]
+    faces=[tuple(reversed(tuple(i for i in range(n))))] + roof
     for i in range(n):
-        j=(i+1)%n; faces.append((i,j,n+j,n+i))
+        j=(i+1)%n
+        faces.append((i,j,n+j,n+i))
     return make_mesh(name,verts,faces,col)
 
 def export_obj(path,objects):
