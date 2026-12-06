@@ -51,15 +51,23 @@ def load_centerline(path):
     coords = geom.get("coordinates", [])
     if len(coords) < 4:
         raise ValueError("Centerline needs at least four coordinates.")
-    lons = [c[0] for c in coords]
-    lats = [c[1] for c in coords]
+    for i, coordinate in enumerate(coords):
+        if not isinstance(coordinate, list) or len(coordinate) < 2:
+            raise ValueError(f"Coordinate {i} is malformed.")
+        lon, lat = float(coordinate[0]), float(coordinate[1])
+        if not (math.isfinite(lon) and math.isfinite(lat) and -180 <= lon <= 180 and -90 <= lat <= 90):
+            raise ValueError(f"Coordinate {i} is outside valid WGS84 bounds.")
+    lons = [float(c[0]) for c in coords]
+    lats = [float(c[1]) for c in coords]
     lon0, lat0 = sum(lons)/len(lons), sum(lats)/len(lats)
     lat0r = math.radians(lat0)
     pts = []
     for i, c in enumerate(coords):
         x = (c[0] - lon0) * 111320.0 * math.cos(lat0r)
         y = (c[1] - lat0) * 110540.0
-        z = c[2] if len(c) > 2 else 0.0
+        z = float(c[2]) if len(c) > 2 else 0.0
+        if not math.isfinite(z):
+            raise ValueError(f"Coordinate {i} has invalid elevation.")
         pts.append(Vector((x, y, z)))
     elev = props.get("elevation_m")
     if elev:
@@ -67,6 +75,8 @@ def load_centerline(path):
             raise ValueError("properties.elevation_m must match coordinate count.")
         for i, z in enumerate(elev):
             pts[i].z = float(z)
+            if not math.isfinite(pts[i].z):
+                raise ValueError(f"Elevation value {i} is not finite.")
     return pts
 
 def make_ribbon(name, points, width, z_offset=0.0, lateral_offset=0.0):
@@ -106,6 +116,10 @@ def export_obj(path):
 
 def main():
     a = parse_args()
+    if not math.isfinite(a.road_width) or not 4.0 <= a.road_width <= 30.0:
+        raise SystemExit("--road-width must be between 4 and 30 metres.")
+    if not math.isfinite(a.kerb_width) or not 0.1 <= a.kerb_width <= 3.0:
+        raise SystemExit("--kerb-width must be between 0.1 and 3 metres.")
     points = load_centerline(a.input)
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
