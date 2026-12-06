@@ -52,7 +52,7 @@ jobs:
               assert f.read(6) == b"sc6969", "Invalid KN5 header"
           assert p.stat().st_size > 4096, "KN5 output unexpectedly small"
           data=p.read_bytes()
-          for helper in (b"AC_START_0", b"AC_HOTLAP_START_0", b"AC_TIME_0_L", b"AC_TIME_0_R"):
+          for helper in (b"AC_START_0", b"AC_START_1", b"AC_HOTLAP_START_0", b"AC_TIME_0_L", b"AC_TIME_0_R"):
               assert helper in data, f"Missing exported Assetto Corsa helper node: {helper.decode()}"
           print(f"KN5 created: {p.stat().st_size:,} bytes; all start/timing helper nodes verified")
           PY
