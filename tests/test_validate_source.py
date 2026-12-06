@@ -61,6 +61,16 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "width_m"):
             validate_track(path)
 
+    def test_rejects_building_polygon_holes_until_supported(self):
+        feature = {"type": "Feature", "properties": {"kind": "building"},
+                   "geometry": {"type": "Polygon", "coordinates": [
+                       [[7, 43], [7.01, 43], [7.01, 43.01], [7, 43.01], [7, 43]],
+                       [[7.002, 43.002], [7.003, 43.002], [7.003, 43.003],
+                        [7.002, 43.003], [7.002, 43.002]]]}}
+        path = self.write_geojson(feature)
+        with self.assertRaisesRegex(ValueError, "holes are not supported"):
+            validate_scenery(path)
+
     def test_rejects_unclosed_building_polygon(self):
         feature = {"type": "Feature", "properties": {"kind": "building"},
                    "geometry": {"type": "Polygon", "coordinates": [[[7, 43], [7.01, 43],
