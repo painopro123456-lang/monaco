@@ -32,6 +32,8 @@ def read_features(path):
     for i,feature in enumerate(features):
         if not isinstance(feature,dict) or not isinstance(feature.get("geometry"),dict):
             raise ValueError(f"{path}: feature {i} is malformed")
+        if feature.get("properties") is not None and not isinstance(feature["properties"],dict):
+            raise ValueError(f"{path}: feature {i} properties must be an object")
     return features
 
 def project(coords):
@@ -88,6 +90,13 @@ def validate_inputs(track_features, scenery_features):
                 raise ValueError(f"Scenery feature {i} polygon holes are not supported; provide exterior-only footprints")
             for ring in rings:
                 if len(ring)<4: raise ValueError(f"Scenery feature {i} has a short ring")
+                if any(not isinstance(p,(list,tuple)) or len(p)<2 for p in ring):
+                    raise ValueError(f"Scenery feature {i} has a malformed polygon coordinate")
+                if len({(float(p[0]),float(p[1])) for p in ring[:-1]})<3:
+                    raise ValueError(f"Scenery feature {i} exterior needs three distinct vertices")
+                if any(math.hypot((float(b[0])-float(a[0]))*111320*math.cos(math.radians(float(a[1]))),
+                                  (float(b[1])-float(a[1]))*110540)<0.05 for a,b in zip(ring,ring[1:])):
+                    raise ValueError(f"Scenery feature {i} polygon has duplicate consecutive points")
                 if math.hypot((float(ring[0][0])-float(ring[-1][0]))*111320,
                               (float(ring[0][1])-float(ring[-1][1]))*110540)>.5:
                     raise ValueError(f"Scenery feature {i} polygon ring is not closed")
@@ -98,11 +107,18 @@ def validate_inputs(track_features, scenery_features):
                     all_xy.append((lon,lat))
         elif geom.get("type")=="LineString" and kind=="barrier":
             if len(geom.get("coordinates") or [])<2: raise ValueError(f"Barrier {i} needs at least 2 points")
-            for p in geom["coordinates"]:
+            barrier_coords=geom["coordinates"]
+            for p in barrier_coords:
+                if not isinstance(p,(list,tuple)) or len(p)<2:
+                    raise ValueError(f"Barrier {i} has a malformed coordinate")
                 lon,lat=float(p[0]),float(p[1]); z=float(p[2]) if len(p)>2 else 0.0
                 if not all(map(math.isfinite,(lon,lat,z))) or not -180<=lon<=180 or not -90<=lat<=90:
                     raise ValueError(f"Barrier {i} has invalid coordinates")
                 all_xy.append((lon,lat))
+            for a,b in zip(barrier_coords,barrier_coords[1:]):
+                if math.hypot((float(b[0])-float(a[0]))*111320*math.cos(math.radians(float(a[1]))),
+                              (float(b[1])-float(a[1]))*110540)<0.05:
+                    raise ValueError(f"Barrier {i} has duplicate consecutive points")
         else:
             raise ValueError(f"Scenery feature {i} must be a building/grandstand polygon or barrier line")
     if not any((f.get("properties") or {}).get("kind","main")=="main" for f in track_features):
