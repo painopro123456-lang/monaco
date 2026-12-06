@@ -141,8 +141,20 @@ def assign_material(ob,name):
     return ob
 
 def make_mesh(name,verts,faces,col):
-    me=bpy.data.meshes.new(name+"_mesh"); me.from_pydata(verts,[],faces); me.update()
-    ob=bpy.data.objects.new(name,me); col.objects.link(ob); return ob
+    me=bpy.data.meshes.new(name+"_mesh")
+    me.from_pydata(verts,[],faces)
+    me.update()
+    # The KN5 exporter calculates tangents and requires a UV layer.
+    # Use a deterministic planar world-space projection so every generated
+    # road, kerb, wall and building can be exported without missing UV data.
+    uv_layer=me.uv_layers.new(name="UVMap")
+    for polygon in me.polygons:
+        for loop_index in polygon.loop_indices:
+            vertex=me.vertices[me.loops[loop_index].vertex_index].co
+            uv_layer.data[loop_index].uv=(vertex.x*0.1,vertex.y*0.1)
+    ob=bpy.data.objects.new(name,me)
+    col.objects.link(ob)
+    return ob
 
 def ribbon(name,coords,width,xy,col,zoff=0.0,offset=0.0):
     pts=[Vector(xy(c)) for c in coords]; verts=[]; faces=[]
