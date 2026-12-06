@@ -1,0 +1,64 @@
+"""Regression tests for track source validation."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.validate_source import validate_track, validate_scenery
+
+
+class ValidatorTests(unittest.TestCase):
+    def write_geojson(self, feature, collection=True):
+        temp = tempfile.NamedTemporaryFile(mode="w", suffix=".geojson", encoding="utf-8", delete=False)
+        data = {"type": "FeatureCollection", "features": [feature]} if collection else feature
+        json.dump(data, temp)
+        temp.close()
+        self.addCleanup(Path(temp.name).unlink, missing_ok=True)
+        return temp.name
+
+    def route_feature(self, coords):
+        return {"type": "Feature", "properties": {"kind": "main", "width_m": 12},
+                "geometry": {"type": "LineString", "coordinates": coords}}
+
+    def test_accepts_closed_monaco_length_route(self):
+        # Approximately 3.34 km, represented by a simple closed square.
+        # Each side is ~835 m at this latitude.
+        coords = [[7.0, 43.0], [7.0103, 43.0], [7.0103, 43.00755],
+                  [7.0, 43.00755], [7.0, 43.0]]
+        path = self.write_geojson(self.route_feature(coords))
+        mains, pits, lengths = validate_track(path)
+        self.assertEqual((mains, pits), (1, 0))
+        self.assertTrue(3003 <= lengths[0] <= 3671)
+
+    def test_rejects_open_route(self):
+        coords = [[7.0, 43.0], [7.01, 43.0], [7.01, 43.01]]
+        path = self.write_geojson(self.route_feature(coords))
+        with self.assertRaisesRegex(ValueError, "not closed"):
+            validate_track(path)
+
+    def test_rejects_duplicate_consecutive_points(self):
+        coords = [[7.0, 43.0], [7.005, 43.0], [7.005, 43.0],
+                  [7.01, 43.01], [7.0, 43.0]]
+        path = self.write_geojson(self.route_feature(coords))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            validate_track(path)
+
+    def test_rejects_invalid_track_width(self):
+        feature = self.route_feature([[7.0, 43.0], [7.01, 43.0], [7.01, 43.01],
+                                      [7.0, 43.0]])
+        feature["properties"]["width_m"] = 80
+        path = self.write_geojson(feature)
+        with self.assertRaisesRegex(ValueError, "width_m"):
+            validate_track(path)
+
+    def test_rejects_unclosed_building_polygon(self):
+        feature = {"type": "Feature", "properties": {"kind": "building"},
+                   "geometry": {"type": "Polygon", "coordinates": [[[7, 43], [7.01, 43],
+                       [7.01, 43.01], [7, 43.01]]]}}
+        path = self.write_geojson(feature)
+        with self.assertRaisesRegex(ValueError, "not closed"):
+            validate_scenery(path)
+
+
+if __name__ == "__main__":
+    unittest.main()
