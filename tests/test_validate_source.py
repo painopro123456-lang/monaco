@@ -82,7 +82,7 @@ class ValidatorTests(unittest.TestCase):
     def test_rejects_malformed_feature_properties(self):
         feature = {"type": "Feature", "properties": ["not", "an", "object"],
                    "geometry": {"type": "LineString", "coordinates": [
-                       [7, 43], [7.01, 43], [7.01, 43.01], [7, 43.01], [7, 43]]]}}
+                       [7, 43], [7.01, 43], [7.01, 43.01], [7, 43.01], [7, 43]]}}
         path = self.write_geojson(feature)
         with self.assertRaisesRegex(ValueError, "properties must be an object"):
             validate_track(path)
