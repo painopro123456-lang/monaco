@@ -30,6 +30,16 @@ class ValidatorTests(unittest.TestCase):
         self.assertEqual((mains, pits), (1, 0))
         self.assertTrue(3003 <= lengths[0] <= 3671)
 
+    def test_checked_in_historical_reference_is_valid_and_labeled(self):
+        reference = Path(__file__).resolve().parents[1] / "data" / "monaco_centerline.geojson"
+        with reference.open(encoding="utf-8") as source:
+            feature = json.load(source)
+        self.assertEqual(feature["properties"].get("source_license"), "MIT")
+        self.assertIn("Historic", feature["properties"].get("note", ""))
+        mains, pits, lengths = validate_track(str(reference))
+        self.assertEqual((mains, pits), (1, 0))
+        self.assertAlmostEqual(lengths[0], 3337, delta=100)
+
     def test_rejects_open_route(self):
         coords = [[7.0, 43.0], [7.01, 43.0], [7.01, 43.01]]
         path = self.write_geojson(self.route_feature(coords))
