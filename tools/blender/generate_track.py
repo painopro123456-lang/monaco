@@ -63,12 +63,18 @@ def load_centerline(path):
     lat0r = math.radians(lat0)
     pts = []
     for i, c in enumerate(coords):
-        x = (c[0] - lon0) * 111320.0 * math.cos(lat0r)
-        y = (c[1] - lat0) * 110540.0
+        x = (float(c[0]) - lon0) * 111320.0 * math.cos(lat0r)
+        y = (float(c[1]) - lat0) * 110540.0
         z = float(c[2]) if len(c) > 2 else 0.0
         if not math.isfinite(z):
             raise ValueError(f"Coordinate {i} has invalid elevation.")
         pts.append(Vector((x, y, z)))
+    for i in range(1, len(pts)):
+        if (pts[i] - pts[i-1]).length < 0.05:
+            raise ValueError(f"Centerline has duplicate/near-duplicate points at index {i}.")
+    closure_gap = (pts[-1] - pts[0]).length
+    if closure_gap > 5.0:
+        raise ValueError(f"Main circuit must be closed; endpoint gap is {closure_gap:.1f} m.")
     elev = props.get("elevation_m")
     if elev:
         if len(elev) != len(pts):
@@ -82,9 +88,16 @@ def load_centerline(path):
 def make_ribbon(name, points, width, z_offset=0.0, lateral_offset=0.0):
     verts, faces = [], []
     n = len(points)
+    closed = (points[-1] - points[0]).length <= 5.0
+    unique_n = n - 1 if closed else n
     for i, p in enumerate(points):
-        prev = points[max(0, i-1)]
-        nxt = points[min(n-1, i+1)]
+        if closed:
+            k = 0 if i == n - 1 else i
+            prev = points[(k - 1) % unique_n]
+            nxt = points[(k + 1) % unique_n]
+        else:
+            prev = points[max(0, i-1)]
+            nxt = points[min(n-1, i+1)]
         tangent = Vector((nxt.x-prev.x, nxt.y-prev.y, 0.0))
         if tangent.length < 1e-6:
             raise ValueError("Duplicate consecutive centerline points.")
