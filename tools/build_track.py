@@ -130,6 +130,16 @@ def validate_inputs(track_features, scenery_features):
     if max(lons)-min(lons)>.15 or max(lats)-min(lats)>.15:
         raise ValueError("Input geometry spans over 15 km; check for mixed coordinate systems or outliers")
 
+def assign_material(ob,name):
+    mat=bpy.data.materials.get(name)
+    if mat is None:
+        mat=bpy.data.materials.new(name=name)
+    if ob.data.materials:
+        ob.data.materials[0]=mat
+    else:
+        ob.data.materials.append(mat)
+    return ob
+
 def make_mesh(name,verts,faces,col):
     me=bpy.data.meshes.new(name+"_mesh"); me.from_pydata(verts,[],faces); me.update()
     ob=bpy.data.objects.new(name,me); col.objects.link(ob); return ob
@@ -182,17 +192,13 @@ def building(name,rings,height,xy,col):
     # Triangulate the footprint instead of making one ngon roof. Monaco
     # building footprints are often concave; a single ngon can fill the
     # concavity incorrectly or produce broken roof geometry.
-    polygon=[Vector((x,y)) for x,y,_ in base]
+    polygon=[(x,y) for x,y,_ in base]
+    # Blender returns vertex INDEX triples here, not Vector objects.
     triangles=tessellate_polygon([polygon])
-    index_by_xy={(round(x,6),round(y,6)):i for i,(x,y,_) in enumerate(base)}
     roof=[]
     for tri in triangles:
-        try:
-            face=tuple(index_by_xy[(round(v.x,6),round(v.y,6))]+n for v in tri)
-        except KeyError as exc:
-            raise ValueError(name+" footprint triangulation returned an unknown vertex") from exc
-        if len(set(face))==3:
-            roof.append(face)
+        if len(tri)==3 and len(set(tri))==3 and all(0<=i<n for i in tri):
+            roof.append(tuple(i+n for i in tri))
     if not roof:
         raise ValueError(name+" footprint could not be triangulated")
 
@@ -235,16 +241,19 @@ def main():
         kind=p.get("kind","main")
         if kind not in ("main","pit"): raise ValueError("Track kind must be main or pit")
         width=float(p.get("width_m",12))
-        roads.append(ribbon("ROAD_"+kind.upper()+"_"+str(i),g["coordinates"],width,xy,track_col,0.02))
+        road=ribbon("ROAD_"+kind.upper()+"_"+str(i),g["coordinates"],width,xy,track_col,0.02)
+        roads.append(assign_material(road,"ROAD" if kind=="main" else "PITLANE"))
         for side in (-1,1):
-            roads.append(ribbon("KERB_"+str(i)+"_"+str(side),g["coordinates"],0.55,xy,track_col,0.035,side*(width/2+0.275)))
+            kerb=ribbon("KERB_"+str(i)+"_"+str(side),g["coordinates"],0.55,xy,track_col,0.035,side*(width/2+0.275))
+            roads.append(assign_material(kerb,"KERB"))
     for i,f in enumerate(sf):
         g=f.get("geometry",{}); p=f.get("properties",{}); kind=p.get("kind","building")
         if kind in ("building","grandstand") and g.get("type")=="Polygon":
             ob=building(kind.upper()+"_"+str(i),g["coordinates"],float(p.get("height_m",12)),xy,scenery_col)
-            if ob: scenery.append(ob)
+            if ob: scenery.append(assign_material(ob,"BUILDING"))
         elif kind=="barrier" and g.get("type")=="LineString":
-            scenery.append(wall("BARRIER_"+str(i),g["coordinates"],float(p.get("height_m",1.2)),xy,scenery_col))
+            barrier=wall("BARRIER_"+str(i),g["coordinates"],float(p.get("height_m",1.2)),xy,scenery_col)
+            scenery.append(assign_material(barrier,"WALL"))
     export_obj(os.path.join(a.out,"monaco_track.obj"),roads)
     export_obj(os.path.join(a.out,"monaco_scenery.obj"),scenery)
     print("OBJ scene exported. Import in ksEditor, assign materials/colliders, export KN5 and test in Assetto Corsa.")
