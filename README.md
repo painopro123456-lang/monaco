@@ -6,7 +6,7 @@ An original, performance-first Assetto Corsa circuit project. The tunnel is inte
 
 **Prototype tooling / track source not yet complete. This is not an installable track build yet.**
 
-The repository currently contains a Blender-based road generator and the project specification. A real surveyed centerline and elevation profile must be added before the circuit geometry can be generated. Assetto Corsa's track model must then be exported to KN5 with Kunos ksEditor, and AI fast-lane/pit-lane data must be authored and tested in-game.
+The repository contains an initial 160-point Monaco centerline reference, a Blender road/kerb geometry prototype, source attribution, and automated source checks. The centerline is derived from the MIT-licensed f1-circuits dataset and is an initial geographic reference, not a verified modern 2025 racing line or a surveyed elevation profile. Assetto Corsa's track model must then be exported to KN5 with Kunos ksEditor, and AI fast-lane/pit-lane data must be authored and tested in-game.
 
 ## Performance targets
 
@@ -27,7 +27,7 @@ The repository currently contains a Blender-based road generator and the project
 ## Generate a geometry prototype
 
 1. Install Blender 3.6+.
-2. Obtain/create a properly licensed, surveyed Monaco circuit centerline and save it as `data/monaco_centerline.geojson`.
+2. Review `data/monaco_centerline.geojson` against a current Monaco circuit map. The included historical trace is a starting reference and must be verified before release.
 3. Run:
 
 ```bash
