@@ -1,6 +1,6 @@
 # Assetto Corsa Monaco prototype package
 
-The GitHub Actions workflow `Build playable Assetto Corsa prototype` assembles a provisional single-player hotlap package.
+The GitHub Actions workflow `Build playable Assetto Corsa prototype` assembles a provisional single-player hotlap package. Its track-only KN5 exporter path deliberately skips the upstream car-model wheel checklist.
 
 ## Build output
 The workflow exports the Blender scene to KN5 using the pinned GPL-3.0 Blender Assetto Corsa exporter, creates a simple map preview, and packages:
