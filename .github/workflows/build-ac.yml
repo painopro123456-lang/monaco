@@ -42,7 +42,7 @@ jobs:
           cp assetto_corsa/monaco/ui/ui_track.json build/package/content/tracks/monaco/ui/ui_track.json
           cp assetto_corsa/monaco/models.ini build/package/content/tracks/monaco/models.ini
           cp assetto_corsa/monaco/settings.json build/package/content/tracks/monaco/settings.json
-          blender --background build/monaco_scene.blend --python build/kn5-exporter/cli_export.py -- --non-interactive --settings build/package/content/tracks/monaco/settings.json build/package/content/tracks/monaco/monaco.kn5
+          blender --background build/monaco_scene.blend --python tools/export_kn5.py -- --exporter build/kn5-exporter --settings build/package/content/tracks/monaco/settings.json --output build/package/content/tracks/monaco/monaco.kn5 --root-name monaco
           python3 tools/create_track_map.py --track data/track.geojson --output build/package/content/tracks/monaco/ui/map.png
           test -s build/package/content/tracks/monaco/monaco.kn5
           python3 - <<'PY'
