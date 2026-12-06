@@ -71,6 +71,22 @@ class ValidatorTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "holes are not supported"):
             validate_scenery(path)
 
+    def test_rejects_duplicate_building_vertices(self):
+        feature = {"type": "Feature", "properties": {"kind": "building"},
+                   "geometry": {"type": "Polygon", "coordinates": [[
+                       [7, 43], [7.01, 43], [7.01, 43], [7, 43.01], [7, 43]]]}}
+        path = self.write_geojson(feature)
+        with self.assertRaisesRegex(ValueError, "duplicate consecutive"):
+            validate_scenery(path)
+
+    def test_rejects_malformed_feature_properties(self):
+        feature = {"type": "Feature", "properties": ["not", "an", "object"],
+                   "geometry": {"type": "LineString", "coordinates": [
+                       [7, 43], [7.01, 43], [7.01, 43.01], [7, 43.01], [7, 43]]]}}
+        path = self.write_geojson(feature)
+        with self.assertRaisesRegex(ValueError, "properties must be an object"):
+            validate_track(path)
+
     def test_rejects_unclosed_building_polygon(self):
         feature = {"type": "Feature", "properties": {"kind": "building"},
                    "geometry": {"type": "Polygon", "coordinates": [[[7, 43], [7.01, 43],
