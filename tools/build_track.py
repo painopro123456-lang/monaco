@@ -54,6 +54,10 @@ def wall(name,coords,height,xy,col,width=0.8):
     for i in range(len(pts)-1):
         a=4*i; b=a+4
         faces.extend([(a,a+1,b+1,b),(a+2,b+2,b+3,a+3),(a,a+2,a+3,a+1),(b,b+1,b+3,b+2)])
+    # Close both ends so barrier collision/render meshes are watertight.
+    faces.extend([(0,2,3,1),
+                  (4*(len(pts)-1),4*(len(pts)-1)+1,
+                   4*(len(pts)-1)+3,4*(len(pts)-1)+2)])
     return make_mesh(name,verts,faces,col)
 
 def building(name,rings,height,xy,col):
