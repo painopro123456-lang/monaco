@@ -30,6 +30,20 @@ class ValidatorTests(unittest.TestCase):
         self.assertEqual((mains, pits), (1, 0))
         self.assertTrue(3003 <= lengths[0] <= 3671)
 
+    def test_checked_in_2025_candidate_is_valid_and_provenanced(self):
+        candidate = Path(__file__).resolve().parents[1] / "data" / "track.geojson"
+        with candidate.open(encoding="utf-8") as source:
+            feature = json.load(source)
+        props = feature["properties"]
+        self.assertEqual(props.get("kind"), "main")
+        self.assertEqual(props.get("source_license"), "MIT")
+        self.assertEqual(props.get("source_point_count"), 160)
+        self.assertIn("provisional", props.get("note", "").lower())
+        self.assertNotIn("elevation_m", props)
+        mains, pits, lengths = validate_track(str(candidate))
+        self.assertEqual((mains, pits), (1, 0))
+        self.assertAlmostEqual(lengths[0], 3337, delta=100)
+
     def test_checked_in_historical_reference_is_valid_and_labeled(self):
         reference = Path(__file__).resolve().parents[1] / "data" / "monaco_centerline.geojson"
         with reference.open(encoding="utf-8") as source:
