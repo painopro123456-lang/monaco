@@ -246,12 +246,17 @@ def add_ac_helpers(main_feature,xy,track_col):
         track_col.objects.link(ob)
         ob.empty_display_type="ARROWS"
         ob.location=position
-        ob.rotation_euler[2]=heading
+        # Assetto Corsa spawn pivots use local Y as UP and local Z as
+        # FORWARD. Blender's default Z-up orientation is not valid here.
+        ob.rotation_mode="QUATERNION"
+        ob.rotation_quaternion=direction.to_track_quat("Z","Y")
         return ob
-    # A single-player start and timing gate are enough for the first hotlap
-    # package. No fabricated pit boxes or AI lanes are emitted.
-    empty("AC_START_0",p0+Vector((0,0,0.1)))
-    empty("AC_HOTLAP_START_0",p0+Vector((0,0,0.1)))
+    # Two correctly oriented grid spawns plus the hotlap spawn. There is
+    # deliberately no pit spawn: this prototype has no physical pit lane.
+    spawn_height=0.12
+    empty("AC_START_0",p0+Vector((0,0,spawn_height)))
+    empty("AC_START_1",p0-direction*8.0+Vector((0,0,spawn_height)))
+    empty("AC_HOTLAP_START_0",p0+Vector((0,0,spawn_height)))
     gate_center=p0+direction*8.0
     empty("AC_TIME_0_L",gate_center+normal*(width/2))
     empty("AC_TIME_0_R",gate_center-normal*(width/2))
