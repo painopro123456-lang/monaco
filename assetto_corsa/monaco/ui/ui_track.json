@@ -1,6 +1,6 @@
 {
   "name": "Circuit de Monaco — Prototype",
-  "description": "Unofficial provisional Monaco road-course prototype. Single-player hotlap scaffold; route and elevation are not yet survey-verified.",
+  "description": "Unofficial provisional Monaco road-course prototype. Opponent selection enabled; AI grid and pit-lane positions are still under development.",
   "tags": [
     "circuit",
     "street"
@@ -11,7 +11,7 @@
   "country": "Monaco",
   "city": "Monte Carlo",
   "length": 3337,
-  "pitboxes": 0,
+  "pitboxes": 20,
   "run": "monaco",
   "author": "Monaco Track Project"
 }
