@@ -1,0 +1,67 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "building",
+        "height_m": 14
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              7.427,
+              43.739
+            ],
+            [
+              7.4272,
+              43.739
+            ],
+            [
+              7.4272,
+              43.7392
+            ],
+            [
+              7.4271,
+              43.7391
+            ],
+            [
+              7.427,
+              43.7392
+            ],
+            [
+              7.427,
+              43.739
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "kind": "barrier",
+        "height_m": 1.2
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            7.4273,
+            43.739
+          ],
+          [
+            7.42735,
+            43.73908
+          ],
+          [
+            7.4274,
+            43.73916
+          ]
+        ]
+      }
+    }
+  ]
+}
