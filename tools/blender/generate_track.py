@@ -58,7 +58,7 @@ def load_centerline(path):
             pts[i].z = float(z)
     return pts
 
-def make_ribbon(name, points, width, z_offset=0.0):
+def make_ribbon(name, points, width, z_offset=0.0, lateral_offset=0.0):
     verts, faces = [], []
     n = len(points)
     for i, p in enumerate(points):
@@ -69,8 +69,9 @@ def make_ribbon(name, points, width, z_offset=0.0):
             raise ValueError("Duplicate consecutive centerline points.")
         tangent.normalize()
         side = Vector((-tangent.y, tangent.x, 0.0))
-        left = p + side * (width/2)
-        right = p - side * (width/2)
+        center = p + side * lateral_offset
+        left = center + side * (width/2)
+        right = center - side * (width/2)
         left.z += z_offset
         right.z += z_offset
         verts.extend([left, right])
@@ -98,13 +99,10 @@ def main():
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
     road = make_ribbon("ROAD_RENDER", points, a.road_width, 0.0)
-    left_kerb = make_ribbon("KERB_LEFT", points, a.kerb_width, 0.015)
-    right_kerb = make_ribbon("KERB_RIGHT", points, a.kerb_width, 0.015)
-    # Shift kerbs to the road edges after creating the ribbons.
-    for obj, sign in ((left_kerb, 1), (right_kerb, -1)):
-        for v in obj.data.vertices:
-            v.co.x += 0.0
-        obj.location.x += sign * (a.road_width/2 + a.kerb_width/2)
+    left_kerb = make_ribbon("KERB_LEFT", points, a.kerb_width, 0.015,
+                           lateral_offset=(a.road_width + a.kerb_width)/2)
+    right_kerb = make_ribbon("KERB_RIGHT", points, a.kerb_width, 0.015,
+                            lateral_offset=-(a.road_width + a.kerb_width)/2)
     bpy.ops.object.select_all(action="DESELECT")
     for obj in (road, left_kerb, right_kerb):
         obj.select_set(True)
