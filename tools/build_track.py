@@ -15,7 +15,7 @@ except ImportError as exc:
 def cli():
     argv=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     p=argparse.ArgumentParser()
-    p.add_argument("--track",required=True); p.add_argument("--scenery"); p.add_argument("--out",required=True)
+    p.add_argument("--track",required=True); p.add_argument("--scenery"); p.add_argument("--out",required=True); p.add_argument("--blend-output")
     return p.parse_args(argv)
 
 def read_features(path):
@@ -218,6 +218,32 @@ def export_obj(path,objects):
     if hasattr(bpy.ops.wm,"obj_export"): bpy.ops.wm.obj_export(filepath=path,export_selected_objects=True)
     else: bpy.ops.export_scene.obj(filepath=path,use_selection=True)
 
+def add_ac_helpers(main_feature,xy,track_col):
+    coords=main_feature["geometry"]["coordinates"]
+    props=main_feature.get("properties") or {}
+    width=float(props.get("width_m",12))
+    p0=Vector(xy(coords[0])); p1=Vector(xy(coords[1]))
+    direction=p1-p0; direction.z=0
+    if direction.length<1e-5:
+        raise ValueError("Cannot place AC start/timing helpers on a zero-length start segment")
+    direction.normalize()
+    normal=Vector((-direction.y,direction.x,0))
+    heading=math.atan2(direction.y,direction.x)
+    def empty(name,position):
+        ob=bpy.data.objects.new(name,None)
+        track_col.objects.link(ob)
+        ob.empty_display_type="ARROWS"
+        ob.location=position
+        ob.rotation_euler[2]=heading
+        return ob
+    # A single-player start and timing gate are enough for the first hotlap
+    # package. No fabricated pit boxes or AI lanes are emitted.
+    empty("AC_START_0",p0+Vector((0,0,0.1)))
+    empty("AC_HOTLAP_START_0",p0+Vector((0,0,0.1)))
+    gate_center=p0+direction*8.0
+    empty("AC_TIME_0_L",gate_center+normal*(width/2))
+    empty("AC_TIME_0_R",gate_center-normal*(width/2))
+
 def main():
     a=cli(); tf=read_features(a.track); sf=read_features(a.scenery) if a.scenery else []
     validate_inputs(tf,sf)
@@ -235,8 +261,10 @@ def main():
     track_col=bpy.data.collections.new("MONACO_TRACK"); root.children.link(track_col)
     scenery_col=bpy.data.collections.new("MONACO_SCENERY"); root.children.link(scenery_col)
     roads=[]; scenery=[]
+    main_feature=None
     for i,f in enumerate(tf):
         g=f.get("geometry",{}); p=f.get("properties",{})
+        if p.get("kind","main")=="main" and main_feature is None: main_feature=f
         if g.get("type")!="LineString": continue
         kind=p.get("kind","main")
         if kind not in ("main","pit"): raise ValueError("Track kind must be main or pit")
@@ -246,6 +274,8 @@ def main():
         for side in (-1,1):
             kerb=ribbon("KERB_"+str(i)+"_"+str(side),g["coordinates"],0.55,xy,track_col,0.035,side*(width/2+0.275))
             roads.append(assign_material(kerb,"KERB"))
+    if main_feature is None: raise ValueError("No main route available for AC start/timing helpers")
+    add_ac_helpers(main_feature,xy,track_col)
     for i,f in enumerate(sf):
         g=f.get("geometry",{}); p=f.get("properties",{}); kind=p.get("kind","building")
         if kind in ("building","grandstand") and g.get("type")=="Polygon":
@@ -256,6 +286,9 @@ def main():
             scenery.append(assign_material(barrier,"WALL"))
     export_obj(os.path.join(a.out,"monaco_track.obj"),roads)
     export_obj(os.path.join(a.out,"monaco_scenery.obj"),scenery)
-    print("OBJ scene exported. Import in ksEditor, assign materials/colliders, export KN5 and test in Assetto Corsa.")
-    print("No tunnel lights are generated.")
+    if a.blend_output:
+        os.makedirs(os.path.dirname(os.path.abspath(a.blend_output)),exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(a.blend_output))
+        print("Blender scene saved: "+os.path.abspath(a.blend_output))
+    print("OBJ scene exported. No tunnel lights are generated.")
 if __name__=="__main__": main()
