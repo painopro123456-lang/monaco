@@ -19,9 +19,20 @@ def cli():
 
 def read_features(path):
     with open(path,encoding="utf-8") as f: d=json.load(f)
-    if d.get("type")=="FeatureCollection": return d.get("features",[])
-    if d.get("type")=="Feature": return [d]
-    raise ValueError(path+" must be GeoJSON Feature or FeatureCollection")
+    if not isinstance(d,dict):
+        raise ValueError(path+" must contain a GeoJSON object")
+    if d.get("type")=="FeatureCollection":
+        features=d.get("features")
+        if not isinstance(features,list) or not features:
+            raise ValueError(path+" FeatureCollection must contain features")
+    elif d.get("type")=="Feature":
+        features=[d]
+    else:
+        raise ValueError(path+" must be GeoJSON Feature or FeatureCollection")
+    for i,feature in enumerate(features):
+        if not isinstance(feature,dict) or not isinstance(feature.get("geometry"),dict):
+            raise ValueError(f"{path}: feature {i} is malformed")
+    return features
 
 def project(coords):
     lon0=sum(float(c[0]) for c in coords)/len(coords)
@@ -48,13 +59,17 @@ def validate_inputs(track_features, scenery_features):
         width=float(props.get("width_m",12))
         if not math.isfinite(width) or not 4<=width<=30:
             raise ValueError(f"Track feature {i} width_m must be 4..30")
+        parsed=[]
         for j,p in enumerate(coords):
             if not isinstance(p,(list,tuple)) or len(p)<2:
                 raise ValueError(f"Track feature {i} coordinate {j} is malformed")
             lon,lat=float(p[0]),float(p[1]); z=float(p[2]) if len(p)>2 else 0.0
             if not all(map(math.isfinite,(lon,lat,z))) or not -180<=lon<=180 or not -90<=lat<=90:
                 raise ValueError(f"Track feature {i} coordinate {j} is invalid")
-            all_xy.append((lon,lat))
+            if parsed and math.hypot((lon-parsed[-1][0])*111320*math.cos(math.radians(lat)),
+                                     (lat-parsed[-1][1])*110540)<0.05:
+                raise ValueError(f"Track feature {i} has duplicate consecutive points")
+            parsed.append((lon,lat)); all_xy.append((lon,lat))
         if kind=="main":
             gap=math.hypot((float(coords[0][0])-float(coords[-1][0]))*111320*math.cos(math.radians(float(coords[0][1]))),
                            (float(coords[0][1])-float(coords[-1][1]))*110540)
@@ -69,6 +84,8 @@ def validate_inputs(track_features, scenery_features):
             rings=geom.get("coordinates") or []
             if not rings or len(rings[0])<4 or kind not in ("building","grandstand"):
                 raise ValueError(f"Scenery feature {i} has invalid polygon/kind")
+            if len(rings)!=1:
+                raise ValueError(f"Scenery feature {i} polygon holes are not supported; provide exterior-only footprints")
             for ring in rings:
                 if len(ring)<4: raise ValueError(f"Scenery feature {i} has a short ring")
                 if math.hypot((float(ring[0][0])-float(ring[-1][0]))*111320,
@@ -102,8 +119,15 @@ def make_mesh(name,verts,faces,col):
 def ribbon(name,coords,width,xy,col,zoff=0.0,offset=0.0):
     pts=[Vector(xy(c)) for c in coords]; verts=[]; faces=[]
     if len(pts)<2: raise ValueError(name+" needs two points")
+    closed=(pts[-1]-pts[0]).length<=5.0
+    unique_n=len(pts)-1 if closed else len(pts)
     for i,p in enumerate(pts):
-        d=pts[min(i+1,len(pts)-1)]-pts[max(0,i-1)]; d.z=0
+        if closed:
+            k=0 if i==len(pts)-1 else i
+            d=pts[(k+1)%unique_n]-pts[(k-1)%unique_n]
+        else:
+            d=pts[min(i+1,len(pts)-1)]-pts[max(0,i-1)]
+        d.z=0
         if d.length<1e-5: raise ValueError(name+" has duplicate points")
         d.normalize(); n=Vector((-d.y,d.x,0)); center=p+n*offset
         for s in (-1,1):
