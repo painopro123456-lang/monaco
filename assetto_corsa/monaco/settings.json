@@ -1,0 +1,19 @@
+{
+  "materials": {
+    "ROAD": {
+      "shaderName": "ksPerPixel"
+    },
+    "KERB": {
+      "shaderName": "ksPerPixel"
+    },
+    "PITLANE": {
+      "shaderName": "ksPerPixel"
+    },
+    "BUILDING": {
+      "shaderName": "ksPerPixel"
+    },
+    "WALL": {
+      "shaderName": "ksPerPixel"
+    }
+  }
+}
