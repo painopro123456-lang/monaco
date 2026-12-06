@@ -8,9 +8,18 @@ import sys
 
 def load(path):
     data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(path + ": expected a GeoJSON object")
     features = data.get("features", []) if data.get("type") == "FeatureCollection" else [data] if data.get("type") == "Feature" else []
-    if not features:
+    if not isinstance(features, list) or not features:
         raise ValueError(path + ": expected non-empty GeoJSON Feature/FeatureCollection")
+    for index, feature in enumerate(features):
+        if not isinstance(feature, dict):
+            raise ValueError(f"{path}: feature {index} must be an object")
+        if not isinstance(feature.get("geometry"), dict):
+            raise ValueError(f"{path}: feature {index} must contain a geometry object")
+        if feature.get("properties") is not None and not isinstance(feature["properties"], dict):
+            raise ValueError(f"{path}: feature {index} properties must be an object")
     return features
 
 
@@ -91,12 +100,18 @@ def validate_scenery(path):
             if len(rings) != 1:
                 raise ValueError(f"scenery feature {index}: polygon holes are not supported")
             ring = coords_ok(rings[0], f"scenery feature {index} exterior", 4)
+            if len(set(ring[:-1])) < 3:
+                raise ValueError(f"scenery feature {index}: exterior needs three distinct vertices")
+            if any(distance_m(a, b) < 0.05 for a, b in zip(ring, ring[1:])):
+                raise ValueError(f"scenery feature {index}: exterior has duplicate consecutive points")
             if distance_m(ring[0], ring[-1]) > 0.5:
                 raise ValueError(f"scenery feature {index}: polygon exterior ring is not closed")
             if kind not in ("building", "grandstand"):
                 raise ValueError(f"scenery feature {index}: polygon kind must be building or grandstand")
         elif geometry.get("type") == "LineString":
-            coords_ok(geometry.get("coordinates"), f"scenery feature {index}", 2)
+            barrier = coords_ok(geometry.get("coordinates"), f"scenery feature {index}", 2)
+            if any(distance_m(a, b) < 0.05 for a, b in zip(barrier, barrier[1:])):
+                raise ValueError(f"scenery feature {index}: barrier has duplicate consecutive points")
             if kind != "barrier":
                 raise ValueError(f"scenery feature {index}: LineString kind must be barrier")
         else:
