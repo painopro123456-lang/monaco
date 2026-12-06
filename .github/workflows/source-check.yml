@@ -13,7 +13,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Compile tools
-        run: python -m compileall -q tools
+      - name: Compile tools and tests
+        run: python -m compileall -q tools tests
+      - name: Run validator regression tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate checked-in Monaco reference
+        run: python tools/validate_source.py --track data/monaco_centerline.geojson
       - name: Check validator interface
         run: python tools/validate_source.py --help
