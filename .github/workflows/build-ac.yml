@@ -1,0 +1,61 @@
+name: Build playable Assetto Corsa prototype
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/build_track.py"
+      - "data/track.geojson"
+      - "assetto_corsa/monaco/**"
+      - ".github/workflows/build-ac.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/build_track.py"
+      - "data/track.geojson"
+      - "assetto_corsa/monaco/**"
+      - ".github/workflows/build-ac.yml"
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender and map image dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-pil
+      - name: Fetch pinned KN5 exporter
+        run: |
+          git clone https://github.com/I-Rinka/blender-assetto-corsa-tools.git build/kn5-exporter
+          git -C build/kn5-exporter checkout 0c75b3d12d8bc2257a73a7f13e4bde81a33861b8
+      - name: Generate road, kerbs, AC helpers and Blender scene
+        run: |
+          blender --background --python tools/build_track.py -- --track data/track.geojson --out build/geometry --blend-output build/monaco_scene.blend
+      - name: Export KN5 and assemble track folder
+        run: |
+          mkdir -p build/package/content/tracks/monaco/data build/package/content/tracks/monaco/ui
+          cp assetto_corsa/monaco/data/surfaces.ini build/package/content/tracks/monaco/data/surfaces.ini
+          cp assetto_corsa/monaco/ui/ui_track.json build/package/content/tracks/monaco/ui/ui_track.json
+          cp assetto_corsa/monaco/models.ini build/package/content/tracks/monaco/models.ini
+          cp assetto_corsa/monaco/settings.json build/package/content/tracks/monaco/settings.json
+          blender --background build/monaco_scene.blend --python build/kn5-exporter/cli_export.py -- --non-interactive --settings build/package/content/tracks/monaco/settings.json build/package/content/tracks/monaco/monaco.kn5
+          python3 tools/create_track_map.py --track data/track.geojson --output build/package/content/tracks/monaco/ui/map.png
+          test -s build/package/content/tracks/monaco/monaco.kn5
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("build/package/content/tracks/monaco/monaco.kn5")
+          with p.open("rb") as f:
+              assert f.read(6) == b"sc6969", "Invalid KN5 header"
+          assert p.stat().st_size > 4096, "KN5 output unexpectedly small"
+          print(f"KN5 created: {p.stat().st_size:,} bytes")
+          PY
+      - name: Package installable content folder
+        run: |
+          cd build/package
+          zip -qr ../../monaco-ac-prototype.zip content
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monaco-ac-prototype
+          path: monaco-ac-prototype.zip
+          if-no-files-found: error
+          retention-days: 30
