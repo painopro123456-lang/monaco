@@ -1,0 +1,17 @@
+{
+  "name": "Circuit de Monaco — 2025 target (provisional)",
+  "description": "Work-in-progress Monaco track source. This package scaffold is not playable until the surveyed road, scenery, KN5, AI lanes and in-game validation are complete.",
+  "tags": [
+    "circuit",
+    "street"
+  ],
+  "geotags": [
+    "monaco"
+  ],
+  "country": "Monaco",
+  "city": "Monte Carlo",
+  "length": 3337,
+  "pitboxes": 24,
+  "run": "monaco",
+  "author": "Monaco Track Project"
+}
