@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   validate:
@@ -14,7 +15,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Validate centerline geometry
+      - name: Compile all Python tools and tests
+        run: python -m compileall -q tools tests
+      - name: Run regression tests
+        run: python -m unittest discover -s tests -v
+      - name: Validate checked-in Monaco reference
+        run: python tools/validate_source.py --track data/monaco_centerline.geojson
+      - name: Validate legacy centerline interface
         run: python tools/validate_centerline.py data/monaco_centerline.geojson
-      - name: Check generator syntax
-        run: python -m py_compile tools/blender/generate_track.py
+      - name: Check Blender generator syntax
+        run: python -m py_compile tools/blender/generate_track.py tools/build_track.py
