@@ -6,7 +6,7 @@ An original, performance-first Assetto Corsa circuit project. The tunnel is inte
 
 **Prototype tooling / track source not yet complete. This is not an installable track build yet.**
 
-The repository contains an initial 160-point historical Monaco centerline reference, Blender road/kerb and scenery mesh tooling, a GeoJSON source validator, and automated source checks. The centerline is derived from the MIT-licensed f1-circuits dataset; it is not yet a surveyed modern 2025 racing line or elevation profile. The Blender builder exports OBJ meshes for ksEditor. KN5 export, AC physics, AI fast-lane/pit-lane data, and in-game validation remain required before release.
+The repository now contains a 160-point provisional Monaco 2025-target centerline reference derived from the MIT-licensed `bacinger/f1-circuits` dataset, Blender road/kerb and scenery mesh tooling, a GeoJSON source validator, and automated source checks. The route is about 3.33 km, but it is not a surveyed racing line and has no elevation profile. It is a starting geometry source, not proof of 2025 accuracy. The Blender builder exports OBJ meshes for ksEditor. KN5 export, AC physics, AI fast-lane/pit-lane data, and in-game validation remain required before release.
 
 ## Performance targets
 
@@ -20,7 +20,8 @@ The repository contains an initial 160-point historical Monaco centerline refere
 
 ## Repository layout
 
-- `data/monaco_centerline.geojson` — source route as a LineString in WGS84 longitude/latitude, with optional elevation in a parallel `properties.elevation_m` array.
+- `data/track.geojson` — provisional 160-point Monaco 2025-target centerline in WGS84 longitude/latitude; no elevation is supplied.
+- `data/monaco_centerline.geojson` — original source reference and provenance.
 - `tools/blender/generate_track.py` — lightweight road/kerb prototype exporter.
 - `tools/build_track.py` — builds road, kerb, barrier, building, and grandstand OBJ meshes from curated GeoJSON.
 - `tools/validate_source.py` — checks route/scenery GeoJSON structure and coordinate ranges.
@@ -30,11 +31,11 @@ The repository contains an initial 160-point historical Monaco centerline refere
 ## Generate a geometry prototype
 
 1. Install Blender 3.6+.
-2. Review `data/monaco_centerline.geojson` against a current Monaco circuit map. The included historical trace is a starting reference and must be verified before release.
+2. Review `data/track.geojson` against current Monaco circuit measurements. The included route is provisional and must be verified before release.
 3. Run:
 
 ```bash
-blender -b -P tools/blender/generate_track.py -- --input data/monaco_centerline.geojson --output build/monaco_road.obj
+blender -b -P tools/blender/generate_track.py -- --input data/track.geojson --output build/monaco_road.obj
 ```
 
 The prototype script creates road and kerb meshes. For the fuller builder, prepare `data/track.geojson` and optional `data/scenery.geojson` as documented in `data/README.md`, validate them with `python tools/validate_source.py --track data/track.geojson --scenery data/scenery.geojson`, then run `blender -b -P tools/build_track.py -- --track data/track.geojson --scenery data/scenery.geojson --out build/monaco`. It exports OBJ meshes only; it does **not** produce KN5, AC physics, AI lines, or a finished playable track.
