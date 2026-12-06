@@ -26,7 +26,21 @@ def main():
             else: raise ValueError(f"track feature {i}: kind must be main or pit")
             width=float(props.get("width_m",12))
             if not 4<=width<=30: raise ValueError(f"track feature {i}: invalid width_m")
+
         if not main_n: raise ValueError("missing main circuit")
+        # Confirm the main lap is closed and close to Monaco's published 3.337 km.
+        route=next(f["geometry"]["coordinates"] for f in load(a.track) if f.get("properties",{}).get("kind","main")=="main")
+        first,last=route[0],route[-1]
+        gap=math.hypot((first[0]-last[0])*111320*math.cos(math.radians(first[1])),(first[1]-last[1])*110540)
+        if gap>5: raise ValueError(f"main circuit is not closed (gap {gap:.1f} m)")
+        length=0.0
+        for left,right in zip(route,route[1:]):
+            lat=math.radians((left[1]+right[1])/2)
+            dx=(right[0]-left[0])*111320*math.cos(lat); dy=(right[1]-left[1])*110540
+            length+=math.hypot(dx,dy)
+        if not 3003<=length<=3671: raise ValueError(f"main route length {length:.0f} m is outside 10% of 3337 m reference")
+        print(f"Main lap: {length:.0f} m; closure gap: {gap:.2f} m")
+
         if a.scenery:
             for i,f in enumerate(load(a.scenery)):
                 g=f.get("geometry",{}); cs=g.get("coordinates",[])
