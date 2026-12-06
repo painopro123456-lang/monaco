@@ -1,0 +1,47 @@
+name: Blender geometry smoke test
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/build_track.py"
+      - "data/track.geojson"
+      - "tests/fixtures/scenery_smoke.geojson"
+      - ".github/workflows/blender-smoke.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/build_track.py"
+      - "data/track.geojson"
+      - "tests/fixtures/scenery_smoke.geojson"
+      - ".github/workflows/blender-smoke.yml"
+  workflow_dispatch:
+jobs:
+  build-geometry:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Generate track and scenery OBJ meshes
+        run: |
+          blender --background --python tools/build_track.py -- --track data/track.geojson --scenery tests/fixtures/scenery_smoke.geojson --out build/monaco
+      - name: Verify OBJ and material export
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          obj = Path("build/monaco/monaco_track.obj")
+          scenery = Path("build/monaco/monaco_scenery.obj")
+          assert obj.is_file() and obj.stat().st_size > 1000, "track OBJ missing or unexpectedly small"
+          assert scenery.is_file() and scenery.stat().st_size > 100, "scenery OBJ missing or unexpectedly small"
+          text = obj.read_text(errors="replace")
+          scenery_text = scenery.read_text(errors="replace")
+          for material in ("ROAD", "KERB"):
+              assert f"usemtl {material}" in text, f"{material} material missing from track OBJ"
+          for material in ("BUILDING", "WALL"):
+              assert f"usemtl {material}" in scenery_text, f"{material} material missing from scenery OBJ"
+          mtl_files = list(Path("build/monaco").glob("*.mtl"))
+          assert mtl_files, "OBJ material library was not exported"
+          print("Blender OBJ geometry and material smoke test passed.")
+          PY
